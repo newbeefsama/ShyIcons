@@ -1,0 +1,6 @@
+*.exe
+*.zip
+*.wav
+*.txt
+proof.jpg
+__pycache__/
