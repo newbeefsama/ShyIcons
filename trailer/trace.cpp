@@ -1,6 +1,7 @@
 #include "../src/cutout.h"
 #include "../src/physics.h"
 #include <iostream>
+using namespace shy;
 int main(){
  gap={100,104};work={0,85,1290,566};
  for(int j=0;j<4;j++)for(int i=0;i<8;i++){

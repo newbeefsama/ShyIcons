@@ -1,17 +1,20 @@
+#pragma once
 #include "core.h"
 #include <filesystem>
-#include <codecvt>
+namespace shy {
 namespace fs=std::filesystem;
-fs::path journal;
-HWND host;NOTIFYICONDATAW tray={};
-bool paused=false,hold=false;int ticks=0,rangeMode=1;
+HWND host=nullptr;
+int rangeMode=1;
 int moved(){int n=0;for(auto&i:icons)n+=!same(i.pos,i.home);return n;}
 struct Motion{double vx=0,vy=0,rx=0,ry=0;ULONGLONG launched=0,alarm=0;};
 map<wstring,Motion> motion;
 HWND layer;
-void restore(){
- unmask();ShowWindow(layer,SW_HIDE);motion.clear();
+bool restore(){
+ bool restored=unmask();
+ if(layer&&IsWindowVisible(layer))ShowWindow(layer,SW_HIDE);
+ motion.clear();
  for(auto&i:icons){i.pos=i.home;i.wait=0;}
+ return restored;
 }
 bool inBounds(POINT p){
  return p.x>=work.left&&p.x+gap.x*.8<=work.right&&p.y>=work.top&&p.y+gap.y*.85<=work.bottom;
@@ -19,7 +22,7 @@ bool inBounds(POINT p){
 // Local spring field. Neighbours are sampled before any desktop position changes.
 void ripple(POINT m,double dt){
  const double u=gap.x, R=3.15*u;
- vector<PCUITEMID_CHILD> ids;vector<POINT> pts;
+ vector<pair<size_t,POINT>> updates;
  for(auto&i:icons)if(i.movable&&inBounds(i.home)){
   double hx=i.home.x,hy=i.home.y;
   double dx=hx+.32*u-m.x,dy=hy+.31*gap.y-m.y;
@@ -34,7 +37,9 @@ void ripple(POINT m,double dt){
   if(len<1){ax=cos((&i-icons.data())*2.4);ay=sin((&i-icons.data())*2.4);len=1;}
   double tx=force*ax/len,ty=force*ay/len;
   double sx=0,sy=0,w=0;
-  for(auto&j:icons)if(&i!=&j){
+  // During a full return the spring must reach home even for unusually
+  // close, manually placed icons.
+  if(d<R+u)for(auto&j:icons)if(&i!=&j){
    double dist=hypot(hx-j.home.x,hy-j.home.y);
    if(j.movable&&dist<1.65*u){
     double k=1-dist/(1.65*u);
@@ -46,7 +51,7 @@ void ripple(POINT m,double dt){
     tx+=a*push;ty+=b*push;
    }
   }
-  if(w>0&&d<R+u){tx+=.32*sx/w;ty+=.32*sy/w;}
+  if(w>0){tx+=.32*sx/w;ty+=.32*sy/w;}
   auto animate=[&](double z,double target,double& speed,double lo,double hi){
    int n=ceil(dt/.006);double h=dt/n;
    for(int k=0;k<n;k++){
@@ -61,21 +66,20 @@ void ripple(POINT m,double dt){
   POINT p={lround(x),lround(y)};
   v.rx=x-p.x;v.ry=y-p.y;
   if(d>=R&&hypot(x-hx,y-hy)<1.2&&hypot(v.vx,v.vy)<16){p=i.home;v={};}
-  if(!same(i.pos,p)){ids.push_back(i.id);pts.push_back(p);}
+  if(!same(i.pos,p))updates.emplace_back(&i-icons.data(),p);
  }
- if(ids.empty())return;
- size_t k=0;for(auto&i:icons)if(k<ids.size()&&i.id==ids[k])i.pos=pts[k++];
- 
+ for(auto& change:updates)icons[change.first].pos=change.second;
 }
 void step(POINT m,ULONGLONG now,double dt){
  if(rangeMode==1){ripple(m,dt);return;}
- double unit=gap.x,R=unit*(rangeMode==1?3.05:4.7);
- vector<PCUITEMID_CHILD> ids;vector<POINT> pts;
+ double unit=gap.x,R=unit*4.7;
+ vector<pair<size_t,POINT>> updates;
  for(auto&i:icons)if(i.movable&&inBounds(i.home)){
-  double x=i.pos.x,y=i.pos.y;
+  auto& v=motion[i.path];
+  double x=i.pos.x+v.rx,y=i.pos.y+v.ry;
   double dx=x+unit*.32-m.x,dy=y+gap.y*.35-m.y;
   double d=hypot(dx,dy);if(d>=R&&same(i.pos,i.home)){motion.erase(i.path);continue;}
-  auto& v=motion[i.path];auto idx=&i-icons.data();
+  auto idx=&i-icons.data();
   double hx=i.home.x-x,hy=i.home.y-y;
   double homeDist=hypot(hx+dx,hy+dy);
   bool returning=d>=R&&now>i.wait&&homeDist>R+unit*.24;
@@ -105,7 +109,7 @@ void step(POINT m,ULONGLONG now,double dt){
     if(len>unit&&ux*vx+uy*vy>0){flockX+=vx/len;flockY+=vy/len;neighbors++;}
    }
    if(neighbors){ux=.72*ux+.28*flockX/neighbors;uy=.72*uy+.28*flockY/neighbors;}
-   double speed=unit*(rangeMode==1?3.2:4.6)*(1.12-.32*d/R);
+   double speed=unit*4.6*(1.12-.32*d/R);
    double gain=1-exp(-dt*12);
    v.vx+=(ux*speed-v.vx)*gain;
    v.vy+=(uy*speed-v.vy)*gain;
@@ -118,8 +122,7 @@ void step(POINT m,ULONGLONG now,double dt){
   }else{
    v.vx*=exp(-dt*4.8);v.vy*=exp(-dt*4.8);
   }
-  if(!returning) 
-  for(auto&j:icons)if(&i!=&j){
+  if(!returning)for(auto&j:icons)if(&i!=&j){
    double ax=x-j.pos.x,ay=(y-j.pos.y)*.86,dist=hypot(ax,ay);
    if(dist>0&&dist<unit*.93){
     double k=(unit*.93-dist)*dt*76/dist;
@@ -132,13 +135,13 @@ void step(POINT m,ULONGLONG now,double dt){
   auto bounce=[&](double&z,double&speed,double lo,double hi){
    z+=dt*speed;if(z<lo||z>hi){z=clamp(z,lo,hi);speed*=-.79;}
   };
-  bounce(x,v.vx,work.left+2,work.right-unit*.81);
-  bounce(y,v.vy,work.top+1,work.bottom-gap.y*.85);
+  bounce(x,v.vx,min(double(i.home.x),work.left+2.),max(double(i.home.x),work.right-unit*.81));
+  bounce(y,v.vy,min(double(i.home.y),work.top+1.),max(double(i.home.y),work.bottom-gap.y*.85));
   POINT p={lround(x),lround(y)};
-  if(returning&&hypot(hx,hy)<9){p=i.home;v={};}
-  if(!same(i.pos,p)){ids.push_back(i.id);pts.push_back(p);i.pos=p;}
+  v.rx=x-p.x;v.ry=y-p.y;
+  if(returning&&hypot(x-i.home.x,y-i.home.y)<1.2&&hypot(v.vx,v.vy)<16){p=i.home;v={};}
+  if(!same(i.pos,p))updates.emplace_back(idx,p);
  }
- if(ids.empty())return;
- 
+ for(auto& change:updates)icons[change.first].pos=change.second;
 }
-
+} // namespace shy

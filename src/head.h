@@ -12,6 +12,7 @@
 #include <string>
 #include <cmath>
 #include <algorithm>
+namespace shy {
 using namespace std;
 IFolderView2 *view;
 HWND listwin;
@@ -23,8 +24,7 @@ bool connectDesktop(){
  if(!d)return false;
  IUnknown_QueryService(d,SID_STopLevelBrowser,IID_PPV_ARGS(&sb));d->Release();if(!sb)return false;
  sb->QueryActiveShellView(&sv);sb->Release();if(!sv)return false;
- HWND w=0;sv->GetWindow(&w);listwin=FindWindowExW(w,0,L"SysListView32",0);
+ HWND w=0;sv->GetWindow(&w);listwin=w?FindWindowExW(w,0,L"SysListView32",0):nullptr;
  sv->QueryInterface(IID_PPV_ARGS(&view));sv->Release();return view&&listwin;
 }
-
-
+} // namespace shy

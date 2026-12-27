@@ -1,0 +1,21 @@
+import sys
+from cut import *
+im=frame_at(39.68)
+im.paste(im.crop((0,0,1872,1080)),(48,0))
+# Replace only the left section with the letterhead of the same fictitious company.
+d=ImageDraw.Draw(im)
+d.rectangle((0,0,782,1080),fill=paper)
+d.rectangle((781,0,790,1080),fill=red)
+sign(d,70,69,32,black)
+text(d,(120,96),'反人类科技有限公司',30)
+d.line((71,147,710,147),fill=black,width=2)
+text(d,(69,255),'桌面效率工具    /    02',34,red)
+text(d,(58,415),'捣乱',158)
+text(d,(57,571),'Windows',136,black,'A')
+text(d,(72,736),'让每一位员工',47,black,'R')
+text(d,(72,819),'都能准时下班。',47)
+d.line((71,942,710,942),fill=black,width=2)
+text(d,(71,997),'胆小图标   ×   赛博强盗',30)
+text(d,(709,997),'60 SEC',27,black,'E','rm')
+im.save('cover-v2.jpg',quality=95,subsampling=0)
+im.resize((960,540)).save('small-cover.png')

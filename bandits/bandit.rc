@@ -1,0 +1,29 @@
+#pragma code_page(65001)
+#include <windows.h>
+101 ICON "bandit.ico"
+1 VERSIONINFO
+FILEVERSION 2,0,0,0
+PRODUCTVERSION 2,0,0,0
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "080404b0"
+  BEGIN
+   VALUE "ProductName", "捣乱 Windows"
+   VALUE "FileDescription", "捣乱 Windows · 胆小图标与赛博强盗"
+   VALUE "InternalName", "ShyIcons"
+   VALUE "OriginalFilename", "ShyIcons.exe"
+   VALUE "ProductVersion", "2.0.0"
+   VALUE "FileVersion", "2.0.0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x0804, 1200
+ END
+END

@@ -4,3 +4,13 @@
 *.txt
 proof.jpg
 __pycache__/
+*.o
+*.lnk
+*.dat
+trailer/live/desk/
+trailer/live/*.mp4
+trailer/live/*.log
+trailer/live/*.csv
+trailer/live/*.png
+trailer/live/*.jpg
+trailer/live/*.signal
